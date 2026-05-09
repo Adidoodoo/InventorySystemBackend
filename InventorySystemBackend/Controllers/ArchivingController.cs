@@ -111,7 +111,7 @@ namespace InventorySystemBackend.Controllers
 
             var query = dbContext.ArchivedAccounts.AsQueryable();
 
-            if (role != "admin" && role != "owner")
+            if (role != "ADMIN" && role != "OWNER")
             {
                 query = query.Where(i => i.branch_id == branchId);
             }

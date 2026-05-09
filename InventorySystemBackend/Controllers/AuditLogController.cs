@@ -33,7 +33,7 @@ namespace InventorySystemBackend.Controllers
 
             var query = dbContext.AuditLogs.AsQueryable();
 
-            if (role != "admin" && role != "owner")
+            if (role != "ADMIN" && role != "OWNER")
             {
                 query = query.Where(i => i.branch_display_id == branchDisplayId);
             }

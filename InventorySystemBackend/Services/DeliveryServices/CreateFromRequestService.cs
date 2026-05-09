@@ -29,11 +29,8 @@ namespace InventorySystemBackend.Services.DeliveryServices
                 if (request == null)
                     return ServiceResult.Fail("Request not found");
 
-                var hasPendingApprovals = await dbContext.RequestApprovals
-                    .AnyAsync(a => a.request_id == requestId && a.status == "PENDING");
-
-                if (hasPendingApprovals)
-                    return ServiceResult.Fail("Request still has pending approvals");
+                if (request.request_status != "APPROVED")
+                    return ServiceResult.Fail("Request is not approved");
 
                 var existingDelivery = await dbContext.Deliveries
                     .AnyAsync(d => d.request_id == requestId);
@@ -41,17 +38,16 @@ namespace InventorySystemBackend.Services.DeliveryServices
                 if (existingDelivery)
                     return ServiceResult.Fail("Delivery already exists for this request");
 
+                var currentBranchId = int.Parse(claims.branchId);
+
                 var delivery = new Delivery
                 {
                     request_id = request.request_id,
                     from_branch_id = request.from_branch_id,
                     to_branch_id = request.to_branch_id,
-
-                    from_branch = request.from_branch_name,
-                    to_branch = request.to_branch_name,
-
+                    from_branch_name = request.from_branch_name,
+                    to_branch_name = request.to_branch_name,
                     request_message = request.request_message,
-
                     delivery_status = "PENDING DISPATCH",
                     created_at = DateTime.UtcNow
                 };
@@ -69,10 +65,10 @@ namespace InventorySystemBackend.Services.DeliveryServices
                         status = "PENDING"
                     });
 
-                    item.item_status = "ASSIGNED TO DELIVERY";
+                    item.item_status = "IN TRANSIT";
                 }
 
-                request.request_status = "APPROVED FOR DISPATCH";
+                request.request_status = "FOR DISPATCH";
 
                 dbContext.AuditLogs.Add(new AuditLogs
                 {
@@ -98,6 +94,6 @@ namespace InventorySystemBackend.Services.DeliveryServices
                 await transaction.RollbackAsync();
                 return ServiceResult.Fail(ex.Message);
             }
-        }
+        }      
     }
 }
