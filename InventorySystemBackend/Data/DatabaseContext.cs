@@ -25,6 +25,22 @@ namespace InventorySystemBackend.Data
 
             modelBuilder.Entity<Inventory>()
                 .HasKey(i => new { i.product_id, i.branch_id });
+
+            modelBuilder.Entity<RequestApprovals>(entity =>
+            {
+                entity.ToTable("request_approval");
+                entity.HasKey(e => e.approval_id);
+            });
+
+            modelBuilder.Entity<Requests>(entity =>
+            {
+                entity.ToTable("request");
+            });
+
+            modelBuilder.Entity<RequestItems>(entity =>
+            {
+                entity.ToTable("request_items");
+            });
         }
 
         public DbSet<EmployeeProfiles> EmployeeProfiles { get; set; }
@@ -40,5 +56,12 @@ namespace InventorySystemBackend.Data
         public DbSet<ArchivedProducts> ArchivedProducts { get; set; }
         public DbSet<Payment> Payments { get; set; }
         public DbSet<Discounts> Discounts { get; set; }
+        public DbSet<RequestItems> RequestItems { get; set; }
+        public DbSet<InventoryBatch> InventoryBatch{ get; set; }
+        public DbSet<InventoryBatchItems> InventoryBatchItems { get; set; }
+        public DbSet<RequestApprovals> RequestApprovals { get; set; }
+        public DbSet<Delivery> Deliveries { get; set; }
+        public DbSet<DeliveryItems> DeliveryItems { get; set; }
+
     }
 }

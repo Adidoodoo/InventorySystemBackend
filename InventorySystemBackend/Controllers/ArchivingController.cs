@@ -87,7 +87,6 @@ namespace InventorySystemBackend.Controllers
                     product_display_id = i.product_display_id,
                     product_name = i.product_name,
                     product_type = i.product_type,
-                    product_note = i.product_note,
                     product_gender = i.product_gender,
                     product_barcode = i.product_barcode,
                     archived_by = i.archived_by,
@@ -112,7 +111,7 @@ namespace InventorySystemBackend.Controllers
 
             var query = dbContext.ArchivedAccounts.AsQueryable();
 
-            if (role != "ADMIN" && role != "OWNER")
+            if (role != "admin" && role != "owner")
             {
                 query = query.Where(i => i.branch_id == branchId);
             }
@@ -167,7 +166,6 @@ namespace InventorySystemBackend.Controllers
                 product_display_id = archivedProduct.product_display_id,
                 product_name = archivedProduct.product_name,
                 product_type = archivedProduct.product_type,
-                product_note = archivedProduct.product_note,
                 product_gender = archivedProduct.product_gender,
                 product_barcode = archivedProduct.product_barcode,
                 archived_by = archivedProduct.archived_by,

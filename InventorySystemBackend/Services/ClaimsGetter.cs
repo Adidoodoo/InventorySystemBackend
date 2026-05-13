@@ -12,7 +12,7 @@ namespace InventorySystemBackend.Services
         }
 
         public string role =>
-            user.FindFirst(ClaimTypes.Role)?.Value
+            user.FindFirst(ClaimTypes.Role)?.Value.ToLower()
             ?? throw new UnauthorizedAccessException("Role claim missing");
 
         public string employeeId =>
@@ -32,10 +32,10 @@ namespace InventorySystemBackend.Services
             get
             {
                 if (role == "admin")
-                    return "ADMIN";
+                    return "admin";
 
                 if(role == "owner")
-                    return "OWNER";
+                    return "owner";
 
                 return user.FindFirst("branch_display_id")?.Value
                     ?? throw new UnauthorizedAccessException("Branch display ID missing");
