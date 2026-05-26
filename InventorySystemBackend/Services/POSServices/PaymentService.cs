@@ -21,7 +21,8 @@ namespace InventorySystemBackend.Services
                 payment_method = dto.payment_method,
                 amount_paid = dto.amount_paid,
                 change_amount = dto.amount_paid - total,
-                payment_date = DateTime.UtcNow
+                payment_date = DateTime.UtcNow,
+                reference_id = dto.reference_id // 🔧 MAP THIS SO IT SAVES TO THE DB
             };
 
             dbContext.Payments.Add(payment);

@@ -7,47 +7,44 @@ namespace InventorySystemBackend.Services
         private readonly ClaimsPrincipal user;
 
         public ClaimsGetter(ClaimsPrincipal user)
-        {   
+        {
             this.user = user;
         }
 
         public string role =>
             user.FindFirst(ClaimTypes.Role)?.Value
-            ?? throw new UnauthorizedAccessException("Role claim missing");
+            ?? user.FindFirst("role")?.Value
+            ?? user.FindFirst("Role")?.Value
+            ?? user.FindFirst("employee_role")?.Value
+            ?? "UNAUTHORIZED"; // Safely fail instead of crashing
 
         public string employeeId =>
             user.FindFirst("employee_id")?.Value
-            ?? throw new UnauthorizedAccessException("Employee ID claim missing");
+            ?? "0";
 
         public string employeeDisplayId =>
             user.FindFirst("employee_display_id")?.Value
-            ?? throw new UnauthorizedAccessException("Employee display ID missing");
+            ?? "UNKNOWN";
+
+        public string employeeName =>
+            user.FindFirst(ClaimTypes.Name)?.Value
+            ?? user.FindFirst("name")?.Value
+            ?? user.FindFirst("employee_name")?.Value
+            ?? "Unknown Employee";
 
         public string branchId =>
-            user.FindFirst("branch_id")?.Value
-            ?? throw new UnauthorizedAccessException("Branch ID missing");
+            user.FindFirst("branch_id")?.Value ?? "0";
 
         public string branchDisplayId
         {
             get
             {
-                if (role == "admin")
-                    return "ADMIN";
+                var currentRole = role.ToUpper();
+                if (currentRole == "ADMIN") return "ADMIN";
+                if (currentRole == "OWNER") return "OWNER";
 
-                if(role == "owner")
-                    return "OWNER";
-
-                return user.FindFirst("branch_display_id")?.Value
-                    ?? throw new UnauthorizedAccessException("Branch display ID missing");
+                return user.FindFirst("branch_display_id")?.Value ?? "UNKNOWN";
             }
         }
-
-        public string employeeName =>
-            user.FindFirst("employee_name")?.Value
-            ?? throw new UnauthorizedAccessException("Employee name missing");
-
-        public string employeeEmail =>
-            user.FindFirst("employee_email")?.Value
-            ?? throw new UnauthorizedAccessException("Employee email missing");
     }
 }

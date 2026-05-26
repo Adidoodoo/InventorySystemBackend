@@ -1,7 +1,6 @@
 ﻿using InventorySystemBackend.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using System.Security.Claims;
 
 namespace InventorySystemBackend.Data
 {
@@ -21,14 +20,28 @@ namespace InventorySystemBackend.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            base.OnModelCreating(modelBuilder);
+            // Fix for the 'Inventory' primary key error
+            modelBuilder.Entity<Inventory>(entity =>
+            {
+                // Define the composite key using both IDs
+                entity.HasKey(e => new { e.product_id, e.branch_id });
 
-            modelBuilder.Entity<Inventory>()
-                .HasKey(i => new { i.product_id, i.branch_id });
+                // Ensure it maps to the lowercase table name in PostgreSQL
+                entity.ToTable("inventory");
+            });
+
+            // 🔧 FIXED: Tell EF Core exactly what the PostgreSQL tables are named
+            modelBuilder.Entity<InventoryBatch>().ToTable("inventory_batch");
+            modelBuilder.Entity<InventoryBatchItems>().ToTable("inventory_batch_items");
+
+            // Your existing mappings
+            modelBuilder.Entity<Requests>().ToTable("request");
+            modelBuilder.Entity<RequestItems>().ToTable("request_items");
+            modelBuilder.Entity<RequestApprovals>().ToTable("request_approval");
         }
 
         public DbSet<EmployeeProfiles> EmployeeProfiles { get; set; }
-        public DbSet<EmployeeAuths> EmployeeAuths { get; set; }        
+        public DbSet<EmployeeAuths> EmployeeAuths { get; set; }
         public DbSet<Branches> Branches { get; set; }
         public DbSet<Products> Products { get; set; }
         public DbSet<Inventory> Inventories { get; set; }
@@ -41,11 +54,10 @@ namespace InventorySystemBackend.Data
         public DbSet<Payment> Payments { get; set; }
         public DbSet<Discounts> Discounts { get; set; }
         public DbSet<RequestItems> RequestItems { get; set; }
-        public DbSet<InventoryBatch> InventoryBatch{ get; set; }
+        public DbSet<InventoryBatch> InventoryBatch { get; set; }
         public DbSet<InventoryBatchItems> InventoryBatchItems { get; set; }
         public DbSet<RequestApprovals> RequestApprovals { get; set; }
         public DbSet<Delivery> Deliveries { get; set; }
         public DbSet<DeliveryItems> DeliveryItems { get; set; }
-
     }
 }

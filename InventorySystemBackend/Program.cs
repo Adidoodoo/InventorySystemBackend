@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -41,15 +42,16 @@ builder.Services.AddSwaggerGen(options =>
         Description = "Enter your JWT token only"
     });
 
+    // Reversed back to your original working setup!
     options.AddSecurityRequirement(document =>
     {
         return new OpenApiSecurityRequirement
-    {
         {
-            new OpenApiSecuritySchemeReference("Bearer", document),
-            new List<string>()
-        }
-    };
+            {
+                new OpenApiSecuritySchemeReference("Bearer", document),
+                new List<string>()
+            }
+        };
     });
 });
 
@@ -76,6 +78,8 @@ builder.Services.AddAuthentication(options =>
         ValidateIssuerSigningKey = true
     };
 });
+
+// --- DEPENDENCY INJECTION SERVICES ---
 builder.Services.AddScoped<AccountArchivingService>();
 builder.Services.AddScoped<ProductArchivingService>();
 builder.Services.AddScoped<EmployeeCreationService>();
@@ -87,22 +91,29 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<POSService>();
 builder.Services.AddScoped<ProductAddingService>();
 builder.Services.AddScoped<ProductUpdatingService>();
+
+// Request & Delivery Services
 builder.Services.AddScoped<CreateRequestService>();
 builder.Services.AddScoped<RequestApprovalService>();
 builder.Services.AddScoped<CreateFromRequestService>();
 builder.Services.AddScoped<ReceiveDeliveryService>();
 builder.Services.AddScoped<CloseRequestService>();
+
+// 🚀 FIXED: Registered the DeliveryService here!
+builder.Services.AddScoped<DeliveryService>();
+
 builder.Services.AddScoped<JwtService>();
-builder.Services.AddAuthentication();
+
 var app = builder.Build();
+
 // Configure pipeline
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-app.UseHttpsRedirection();
 
+app.UseHttpsRedirection();
 app.UseCors("AllowFrontend");
 
 app.UseAuthentication();

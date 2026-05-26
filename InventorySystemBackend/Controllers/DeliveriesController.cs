@@ -1,197 +1,156 @@
 ﻿using InventorySystemBackend.Data;
-using InventorySystemBackend.DTOs;
-using InventorySystemBackend.DTOs.DeliveryDTOs;
-using InventorySystemBackend.Models.Entities;
+using InventorySystemBackend.DTOs.RequestDTOs;
+using InventorySystemBackend.Models.Entities; // Required for Inventory, Delivery, etc.
 using InventorySystemBackend.Services;
-using InventorySystemBackend.Services.DeliveryServices;
+using InventorySystemBackend.Services.RequestServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace InventorySystemBackend.Controllers
 {
-    [Route("api/[controller]")]
+    [Authorize]
     [ApiController]
+    // 🔧 ALIGNED with the React frontend fetch calls (api/Deliveries)
+    [Route("api/Deliveries")]
     public class DeliveriesController : ControllerBase
     {
-        private readonly DatabaseContext dbContext;
-        private readonly CreateFromRequestService createFromRequestService;
-        private readonly ReceiveDeliveryService receiveDeliveryService;
-        private readonly CloseRequestService closeRequestService;
+        private readonly DeliveryService _deliveryService;
+        private readonly DatabaseContext _dbContext; // 🔧 Added to handle the new direct endpoints
 
-        public DeliveriesController(
-            DatabaseContext dbContext,
-            CreateFromRequestService createFromRequestService,
-            ReceiveDeliveryService receiveDeliveryService,
-            CloseRequestService closeRequestService)
+        // 🔧 Injected both the Service (for old methods) and DbContext (for new direct methods)
+        public DeliveriesController(DeliveryService deliveryService, DatabaseContext dbContext)
         {
-            this.dbContext = dbContext;
-            this.createFromRequestService = createFromRequestService;
-            this.receiveDeliveryService = receiveDeliveryService;
-            this.closeRequestService = closeRequestService;
+            _deliveryService = deliveryService;
+            _dbContext = dbContext;
         }
 
-        [HttpGet("displayAll")]
-        public async Task<IActionResult> DisplayDeliveries(
-            int page = 1,
-            int pageSize = 20)
+        // ==========================================
+        // EXISTING SERVICE-BASED ENDPOINTS
+        // ==========================================
+
+        [HttpPatch("{requestId}/dispatch")]
+        public async Task<IActionResult> DispatchRequest(int requestId)
         {
             var claims = new ClaimsGetter(User);
+            var result = await _deliveryService.DispatchRequestAsync(requestId, claims);
 
-            var branchId = int.Parse(claims.branchId);
-            var role = claims.role;
-
-            var query = dbContext.Deliveries
-                .Include(d => d.Request)
-                .Include(d => d.DeliveryItems)
-                .AsQueryable();
-
-            if (role != "OWNER")
-            {
-                query = query.Where(d =>
-                    d.from_branch_id == branchId ||
-                    d.to_branch_id == branchId);
-            }
-
-            var total = await query.CountAsync();
-
-            var allDeliveries = await query
-                .OrderByDescending(d => d.created_at)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .Select(d => new DisplayDeliveryDTO
-                {
-                    delivery_display_id = d.delivery_display_id,
-                    direction =
-                        d.from_branch_id == branchId
-                            ? "OUTBOUND"
-                            : "INBOUND",
-
-                    delivery_status = d.delivery_status,
-                    from_branch_name = d.from_branch_name,
-                    to_branch_name = d.to_branch_name,
-                    created_at = d.created_at,
-
-                    item_count = d.DeliveryItems.Count
-                })
-                .ToListAsync();
-
-
-
-            return Ok(new
-            {
-                total,
-                page,
-                pageSize,
-                data = allDeliveries
-            });
-        }
-
-        [HttpPost("createFromRequest/{requestId:int}")]
-        public async Task<IActionResult> CreateFromRequest(int requestId)
-        {
-            var claims = new ClaimsGetter(User);
-
-            var result = await createFromRequestService
-                .CreateFromRequestAsync(requestId, claims);
-
-            if (!result.Success)
-                return BadRequest(result.Message);
-
-            return Ok(result.Data);
-        }
-
-        [HttpPost("receive/{deliveryId:int}")]
-        public async Task<IActionResult> ReceiveDelivery(
-            int deliveryId,
-            [FromBody] ReceiveDeliveryDTO dto)
-        {
-            var claims = new ClaimsGetter(User);
-
-            var result = await receiveDeliveryService
-                .ReceiveDeliveryAsync(deliveryId, dto, claims);
-
-            if (!result.Success)
-                return BadRequest(result.Message);
-
-            return Ok(result.Data);
-        }
-
-        [HttpPatch("closeRequest/{requestId:int}")]
-        public async Task<IActionResult> CloseRequest(int requestId)
-        {
-            var result = await closeRequestService
-                .CloseRequestAsync(requestId);
-
-            if (!result.Success)
-                return BadRequest(result.Message);
-
-            return Ok(result.Data);
-        }
-
-        [HttpGet("{deliveryId:int}")]
-        public async Task<IActionResult> GetDelivery(int deliveryId)
-        {
-            var claims = new ClaimsGetter(User);
-
-            var branchId = int.Parse(claims.branchId);
-
-            var delivery = await dbContext.Deliveries
-                .Include(d => d.DeliveryItems)
-                    .ThenInclude(i => i.Product)
-                .Include(d => d.Request)
-                .FirstOrDefaultAsync(d =>
-                    d.delivery_id == deliveryId);
-
-            if (delivery == null)
-                return NotFound("Delivery not found");
-
-            var result = new DisplayDeliveryDetailsDTO
-            {
-                delivery_id = delivery.delivery_id,
-
-                delivery_display_id =
-                    delivery.delivery_display_id,
-
-                delivery_status =
-                    delivery.delivery_status,
-
-                direction =
-                    delivery.from_branch_id == branchId
-                        ? "OUTBOUND"
-                        : "INBOUND",
-
-                from_branch_name =
-                    delivery.from_branch_name,
-
-                to_branch_name =
-                    delivery.to_branch_name,
-
-                created_at =
-                    delivery.created_at,
-
-                items = delivery.DeliveryItems
-                    .Select(i => new DeliveryItemDTO
-                    {
-                        delivery_item_id =
-                            i.delivery_item_id,
-
-                        product_id =
-                            i.product_id,
-
-                        product_name =
-                            i.Product.product_name,
-
-                        quantity =
-                            i.quantity,
-
-                        status =
-                            i.status
-                    })
-                    .ToList()
-            };
-
+            if (!result.Success) return BadRequest(new { message = result.Message });
             return Ok(result);
+        }
+
+        [HttpPatch("{requestId}/receive")]
+        public async Task<IActionResult> ReceiveRequest(int requestId, [FromBody] ConfirmDeliveryDTO dto)
+        {
+            var claims = new ClaimsGetter(User);
+            var result = await _deliveryService.ReceiveRequestAsync(requestId, dto, claims);
+
+            if (!result.Success) return BadRequest(new { message = result.Message });
+            return Ok(result);
+        }
+
+        // ==========================================
+        // NEW DIRECT DELIVERY ENDPOINTS
+        // ==========================================
+
+        // 1. GET DELIVERY DETAILS (Populates the React UI)
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> GetDeliveryDetails(int id)
+        {
+            var delivery = await _dbContext.Deliveries
+                .Where(d => d.delivery_id == id)
+                .Select(d => new
+                {
+                    d.delivery_id,
+                    d.delivery_display_id,
+                    delivery_status = d.delivery_status ?? "INBOUND",
+                    d.from_branch_id,
+                    d.to_branch_id,
+                    items = _dbContext.DeliveryItems
+                        .Where(di => di.delivery_id == d.delivery_id)
+                        .Join(_dbContext.Products,
+                              di => di.product_id,
+                              p => p.product_id,
+                              (di, p) => new {
+                                  product_id = p.product_id,
+                                  product_display_id = p.product_display_id,
+                                  product_name = p.product_name,
+                                  quantity = di.quantity
+                              })
+                        .ToList()
+                })
+                .FirstOrDefaultAsync();
+
+            if (delivery == null) return NotFound("Delivery not found.");
+
+            return Ok(delivery);
+        }
+
+        // 2. ACCEPT DELIVERY (Adds items to Branch Inventory directly)
+        [HttpPatch("{id:int}/accept")]
+        public async Task<IActionResult> AcceptDelivery(int id)
+        {
+            using var transaction = await _dbContext.Database.BeginTransactionAsync();
+            try
+            {
+                var delivery = await _dbContext.Deliveries.FirstOrDefaultAsync(d => d.delivery_id == id);
+                if (delivery == null) return NotFound("Delivery not found.");
+                if (delivery.delivery_status == "COMPLETED") return BadRequest("Delivery is already completed.");
+
+                // 1. Update delivery status
+                delivery.delivery_status = "COMPLETED";
+
+                // 2. Get all items in this delivery
+                var items = await _dbContext.DeliveryItems.Where(di => di.delivery_id == id).ToListAsync();
+
+                // 3. Add to the receiving branch's inventory
+                foreach (var item in items)
+                {
+                    var inventoryRecord = await _dbContext.Inventories
+                        .FirstOrDefaultAsync(i => i.product_id == item.product_id && i.branch_id == delivery.to_branch_id);
+
+                    if (inventoryRecord != null)
+                    {
+                        // Product exists at branch, just add quantity
+                        inventoryRecord.product_qty += item.quantity;
+                    }
+                    else
+                    {
+                        // Product is new to this branch, create record
+                        _dbContext.Inventories.Add(new Inventory
+                        {
+                            product_id = item.product_id,
+                            branch_id = (int)delivery.to_branch_id,
+                            product_qty = item.quantity
+                        });
+                    }
+                }
+
+                await _dbContext.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return Ok(new { message = "Delivery accepted and inventory updated." });
+            }
+            catch (System.Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
+
+        // 3. CANCEL DELIVERY
+        [HttpPatch("{id:int}/cancel")]
+        public async Task<IActionResult> CancelDelivery(int id)
+        {
+            var delivery = await _dbContext.Deliveries.FirstOrDefaultAsync(d => d.delivery_id == id);
+            if (delivery == null) return NotFound("Delivery not found.");
+
+            delivery.delivery_status = "CANCELLED";
+            await _dbContext.SaveChangesAsync();
+
+            return Ok(new { message = "Delivery cancelled." });
         }
     }
 }
