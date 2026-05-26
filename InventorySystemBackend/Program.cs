@@ -14,8 +14,14 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+
+/*
+ *  This section is for CORS config to allow frontend to access the backend
+ */
+
 builder.Services.AddCors(options =>
 {
+
     options.AddPolicy("AllowFrontend", policy =>
     {
         policy.WithOrigins("http://localhost:5173")
@@ -24,9 +30,39 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Add services
+/*
+ *  This section is for the backend-based authorization
+ */
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("OwnerOnly", policy =>
+        policy.RequireRole("owner"));
+
+    options.AddPolicy("AdminOrAbove", policy =>
+        policy.RequireRole("admin"));
+
+    options.AddPolicy("ManagerOrAbove", policy =>
+        policy.RequireRole("manager"));
+
+    options.AddPolicy("InventoryStaffOrAbove", policy =>
+        policy.RequireRole("staff"));
+
+    options.AddPolicy("CashierOrAbove", policy =>
+        policy.RequireRole("owner", "manager", "cashier"));
+
+    // just in case we need a policy that allows all roles
+    options.AddPolicy("AnyRole", policy =>
+        policy.RequireRole("owner", "admin", "manager", "staff", "cashier"));
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+
+/*
+ *  Swagger config idk
+ */
+
 builder.Services.AddSwaggerGen(options =>
 {
     const string schemeId = "Bearer";
@@ -53,8 +89,14 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+
 builder.Services.AddDbContext<DatabaseContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("ConnString")));
+
+
+/*
+ *  This section is for authentication config
+ */
 
 builder.Services.AddAuthentication(options =>
 {
@@ -95,21 +137,21 @@ builder.Services.AddScoped<DeliveryDispatchService>();
 builder.Services.AddScoped<DeliveryInventoryService>();
 builder.Services.AddScoped<CloseRequestService>();
 builder.Services.AddScoped<JwtService>();
-builder.Services.AddAuthentication();
+
 var app = builder.Build();
+
 // Configure pipeline
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
 app.UseHttpsRedirection();
-
 app.UseCors("AllowFrontend");
-
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
-app.Run();
+app.Run("http://localhost:5000");

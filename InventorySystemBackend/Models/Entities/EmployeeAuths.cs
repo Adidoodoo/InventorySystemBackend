@@ -14,10 +14,8 @@ namespace InventorySystemBackend.Models.Entities
         public required string email { get; set; }
         public string? password_hash { get; set; }
         public required string employee_role { get; set; }
-
         public required string auth_provider { get; set; } = "local";
         public string? provider_id { get; set; }
-
         public DateTime created_at { get; set; } = DateTime.UtcNow;
 
         [ForeignKey("employee_id")]
