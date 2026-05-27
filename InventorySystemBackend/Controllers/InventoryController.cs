@@ -30,7 +30,7 @@ namespace InventorySystemBackend.Controllers
 
         [HttpGet("displayAll")]
         // 🔧 FIXED: Added the forTransfer boolean parameter
-        public async Task<IActionResult> DisplayInventory(int page = 1, int pageSize = 20, bool forTransfer = false)
+        public async Task<IActionResult> DisplayInventory([FromQuery] InventoryFilterDTO filter, bool forTransfer = false)
         {
             var claims = new ClaimsGetter(User);
             var branchId = int.Parse(claims.branchId);
@@ -96,24 +96,9 @@ namespace InventorySystemBackend.Controllers
                 .ToListAsync();
 
             // 2. Fetch related Batches for these specific items
-            var productIds = pagedInventories.Select(i => i.product_id).Distinct().ToList();
-            var branchIds = pagedInventories.Select(i => i.branch_id).Distinct().ToList();
+            var productIds = allInventories.Select(i => i.product_id).Distinct().ToList();
+            var branchIds = allInventories.Select(i => i.branch_id).Distinct().ToList();
 
-            var displayList = allInventories.Select(allInventories => new DisplayInventoryDTO
-            {
-                product_id = allInventories.product_id,
-                branch_display_id = allInventories.Branch.branch_display_id,
-                branch_name = allInventories.Branch.branch_location,
-                product_qty = allInventories.product_qty,
-                product_display_id = allInventories.Products.product_display_id,
-                product_name = allInventories.Products.product_name,
-                product_type = allInventories.Products.product_type,
-                product_gender = allInventories.Products.product_gender,
-                product_barcode = allInventories.Products.product_barcode,
-                product_status = allInventories.Products.product_status,
-                product_price = allInventories.Products.product_price,
-                product_image_url = allInventories.Products.product_image_url,
-                product_date_created = allInventories.Products.product_date_created
             var relevantBatches = await dbContext.InventoryBatchItems
                 .Include(bi => bi.InventoryBatch)
                 .ThenInclude(b => b.Branch)
@@ -122,7 +107,7 @@ namespace InventorySystemBackend.Controllers
                 .ToListAsync();
 
             // 3. Map everything into the nested DTO
-            var displayList = pagedInventories.Select(inv => {
+            var displayList = allInventories.Select(inv => {
 
                 // Extract batches specifically for this product at this branch
                 var batchesForThisRow = relevantBatches
@@ -140,7 +125,7 @@ namespace InventorySystemBackend.Controllers
                     .OrderBy(b => b.target_date) // Sort by closest expiration
                     .ToList();
 
-                return new DisplayInventory
+                return new DisplayInventoryDTO
                 {
                     product_id = inv.product_id,
                     branch_display_id = inv.Branch.branch_display_id,
@@ -283,7 +268,7 @@ namespace InventorySystemBackend.Controllers
                 .OrderBy(b => b.target_date)
                 .ToListAsync();
 
-            var displayInventory = new DisplayInventory
+            var displayInventory = new DisplayInventoryDTO
             {
                 product_id = inventoryRecord.product_id,
                 branch_display_id = inventoryRecord.Branch.branch_display_id,
