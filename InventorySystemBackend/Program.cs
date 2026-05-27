@@ -40,13 +40,13 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole("owner"));
 
     options.AddPolicy("AdminOrAbove", policy =>
-        policy.RequireRole("admin"));
+        policy.RequireRole("admin", "owner"));
 
     options.AddPolicy("ManagerOrAbove", policy =>
-        policy.RequireRole("manager"));
+        policy.RequireRole("manager", "owner"));
 
     options.AddPolicy("InventoryStaffOrAbove", policy =>
-        policy.RequireRole("staff"));
+        policy.RequireRole("staff", "manager", "owner"));
 
     options.AddPolicy("CashierOrAbove", policy =>
         policy.RequireRole("owner", "manager", "cashier"));

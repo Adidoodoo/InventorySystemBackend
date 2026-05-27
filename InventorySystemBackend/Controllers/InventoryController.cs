@@ -16,6 +16,7 @@ namespace InventorySystemBackend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = "InventoryStaffOrAbove")]
     public class InventoryController : ControllerBase
     {
         private readonly DatabaseContext dbContext;
@@ -28,10 +29,10 @@ namespace InventorySystemBackend.Controllers
         }
 
         [HttpGet("displayAll")]
-        public async Task<IActionResult> DisplayInventory(int page, int pageSize)
+        public async Task<IActionResult> DisplayInventory(
+            [FromQuery] InventoryFilterDTO filter)
         {
             var claims = new ClaimsGetter(User);
-            var branch_id = int.Parse(claims.branchId);
             var branchId = int.Parse(claims.branchId);
             var role = claims.role;
 
@@ -40,20 +41,59 @@ namespace InventorySystemBackend.Controllers
                 .Include(i => i.Products)
                 .AsQueryable();
 
-            if (role != "OWNER")
+            if (role != "owner")
             {
                 query = query.Where(i => i.branch_id == branchId);
             }
 
+            if (role == "owner" && !string.IsNullOrEmpty(filter.BranchDisplayId))
+            {
+                query = query.Where(i =>
+                    i.Branch.branch_display_id == filter.BranchDisplayId);
+            }
+
+            if (!string.IsNullOrEmpty(filter.ProductName))
+            {
+                query = query.Where(i =>
+                    i.Products.product_name.ToLower()
+                    .Contains(filter.SearchQuery.ToLower())
+                    ||
+                    i.Products.product_display_id.ToLower()
+                    .Contains(filter.SearchQuery.ToLower()));
+            }
+
+            if (!string.IsNullOrEmpty(filter.ProductType))
+            {
+                query = query.Where(i =>
+                    i.Products.product_type.ToLower() ==
+                    filter.ProductType.ToLower());
+            }
+
+            if (!string.IsNullOrEmpty(filter.ProductGender))
+            {
+                query = query.Where(i =>
+                    i.Products.product_gender.ToLower() ==
+                    filter.ProductGender.ToLower());
+            }
+
+            if (!string.IsNullOrEmpty(filter.ProductStatus))
+            {
+                query = query.Where(i =>
+                    i.Products.product_status.ToLower() ==
+                    filter.ProductStatus.ToLower());
+            }
+
+
             var totalInventories = await query.CountAsync();
-            var totalInventoriesPages = (int)Math.Ceiling(totalInventories / (double)pageSize);
+            var totalPages = (int)Math.Ceiling(totalInventories / (double)filter.PageCount);
+
             var allInventories = await query
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
+                .Skip((filter.Page - 1) * filter.PageCount)
+                .Take(filter.PageCount)
                 .ToListAsync();
 
 
-            var displayList = allInventories.Select(allInventories => new DisplayInventory
+            var displayList = allInventories.Select(allInventories => new DisplayInventoryDTO
             {
                 product_id = allInventories.product_id,
                 branch_display_id = allInventories.Branch.branch_display_id,
@@ -73,9 +113,9 @@ namespace InventorySystemBackend.Controllers
             return Ok(new
             {
                 totalInventories,
-                totalInventoriesPages,
-                page,
-                pageSize,
+                totalInventoriesPages = totalPages,
+                page = filter.Page,
+                pageCount = filter.PageCount,
                 data = displayList
             });
         }
@@ -181,7 +221,7 @@ namespace InventorySystemBackend.Controllers
         {
             var displayInventory = dbContext.Inventories
                 .Where(i => i.product_id == id)
-                .Select(i => new DisplayInventory
+                .Select(i => new DisplayInventoryDTO
                 {
                     product_id = i.product_id,
                     branch_display_id = i.Branch.branch_display_id,
