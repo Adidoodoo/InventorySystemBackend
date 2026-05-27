@@ -15,7 +15,24 @@
         public DateTime product_date_created { get; set; }
         public string? branch_display_id { get; set; }
         public string? branch_name { get; set; }
-        //public string? branch_display_id { get; set; }
+
+        // Dynamic UI Counters
         public int product_qty { get; set; }
+        public int total_units { get; set; }
+        public int total_batches { get; set; }
+
+        // 🔧 NEW: Nested list for the accordion dropdown
+        public List<BatchItemDTO> Batches { get; set; } = new List<BatchItemDTO>();
+    }
+
+    public class BatchItemDTO
+    {
+        public int batch_item_id { get; set; }
+        public int batch_id { get; set; }
+        public string? batch_display_id { get; set; }
+        public string? branch_name { get; set; }
+        public int quantity { get; set; }
+        public DateTime date_received { get; set; }
+        public DateTime? target_date { get; set; }
     }
 }

@@ -2,6 +2,10 @@
 using InventorySystemBackend.DTOs.POSDTOs;
 using InventorySystemBackend.Models.Entities;
 using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace InventorySystemBackend.Services
 {
@@ -38,14 +42,12 @@ namespace InventorySystemBackend.Services
                     return (0, null, "Item not in inventory");
 
                 var product = products[item.product_id];
-                var inventory = inventories[item.product_id];
 
-                if (inventory.product_qty < item.quantity)
-                    return (0, null, "Insufficient stock");
+                if (inventories[item.product_id].product_qty < item.quantity)
+                    return (0, null, $"Insufficient stock for {product.product_name}");
 
-                inventory.product_qty -= item.quantity;
-
-                var remainingQty = item.quantity;
+                // Subtract without explicitly commanding .Update()
+                inventories[item.product_id].product_qty -= item.quantity;
 
                 var batchItems = await dbContext.InventoryBatchItems
                     .Include(b => b.InventoryBatch)
@@ -62,22 +64,22 @@ namespace InventorySystemBackend.Services
                 if (totalBatchQty < item.quantity)
                     return (0, null, "Insufficient batch stock");
 
+                int remainingQty = item.quantity;
+
                 foreach (var batch in batchItems)
                 {
-                    if (remainingQty <= 0)
-                        break;
+                    if (remainingQty <= 0) break;
 
-                    if (batch.quantity <= remainingQty)
-                    {
-                        remainingQty -= batch.quantity;
-                        batch.quantity = 0;
-                    }
-                    else
-                    {
-                        batch.quantity -= remainingQty;
-                        remainingQty = 0;
-                    }
+                    int deductAmount = Math.Min(batch.quantity, remainingQty);
+
+                    // Subtract without explicitly commanding .Update()
+                    batch.quantity -= deductAmount;
+                    batch.InventoryBatch.quantity -= deductAmount;
+
+                    remainingQty -= deductAmount;
                 }
+
+                total += (product.product_price * item.quantity);
 
                 details.Add(new SalesOrderDetail
                 {

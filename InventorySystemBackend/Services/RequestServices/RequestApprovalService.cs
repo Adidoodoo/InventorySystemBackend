@@ -13,126 +13,44 @@ namespace InventorySystemBackend.Services.RequestServices
             this.dbContext = dbContext;
         }
 
-        private void AdvanceRequestStatus(Requests request)
-        {
-            var nextApproval = request.RequestApprovals
-                .Where(a => a.status == "PENDING")
-                .OrderBy(a => a.approval_order)
-                .FirstOrDefault();
-
-            request.request_status = nextApproval == null
-                ? "APPROVED"
-                : $"PENDING {nextApproval.stage}";
-        }
-
-        public async Task AutoApproveStagesAsync(
-            Requests request,
-            ClaimsGetter claims)
-        {
-            var userId = int.Parse(claims.employeeId);
-            var role = claims.role;
-
-            if (role == "OWNER")
-            {
-                var ownerApproval = request.RequestApprovals
-                    .FirstOrDefault(a =>
-                        a.stage == "OWNER" &&
-                        a.status == "PENDING");
-
-                if (ownerApproval != null)
-                {
-                    ownerApproval.status = "APPROVED";
-                    ownerApproval.approver_id = userId;
-                    ownerApproval.approved_at = DateTime.UtcNow;
-                    ownerApproval.remarks = "Auto-approved by owner";
-                }
-            }
-
-            else if (role == "MANAGER")
-            {
-                var fulfillingManagerApproval = request.RequestApprovals
-                    .FirstOrDefault(a =>
-                        a.stage == "FULFILLING_MANAGER" &&
-                        a.status == "PENDING");
-
-                if (fulfillingManagerApproval != null)
-                {
-                    fulfillingManagerApproval.status = "APPROVED";
-                    fulfillingManagerApproval.approver_id = userId;
-                    fulfillingManagerApproval.approved_at = DateTime.UtcNow;
-                    fulfillingManagerApproval.remarks = "Auto-approved because requester is manager";
-                }
-            }
-
-            AdvanceRequestStatus(request);
-
-            dbContext.AuditLogs.Add(new AuditLogs
-            {
-                employee_display_id = claims.employeeDisplayId,
-                branch_display_id = claims.branchDisplayId,
-                log_action = $"Applied automatic approval rules for Request {request.request_display_id}",
-                log_module = "Request Approval",
-                log_timestamp = DateTime.UtcNow
-            });
-
-            await dbContext.SaveChangesAsync();
-        }
-
-        public async Task<ServiceResult> ApproveRequestAsync(
-            int requestId,
-            ClaimsGetter claims,
-            string? remarks = null)
+        public async Task<ServiceResult> ApproveRequestAsync(int requestId, ClaimsGetter claims, string? remarks = null)
         {
             using var transaction = await dbContext.Database.BeginTransactionAsync();
-
             try
             {
                 var userId = int.Parse(claims.employeeId);
-                var userRole = claims.role;
+                var userRole = claims.role.ToUpper();
                 var userBranchId = int.Parse(claims.branchId);
 
                 var request = await dbContext.Requests
                     .Include(r => r.RequestApprovals)
                     .FirstOrDefaultAsync(r => r.request_id == requestId);
 
-                if (request == null)
-                    return ServiceResult.Fail("Request not found");
+                if (request == null) return ServiceResult.Fail("Request not found");
 
                 var currentApproval = request.RequestApprovals
                     .Where(a => a.status == "PENDING")
                     .OrderBy(a => a.approval_order)
                     .FirstOrDefault();
 
-                if (currentApproval == null)
-                    return ServiceResult.Fail("No pending approval");
+                if (currentApproval == null) return ServiceResult.Fail("No pending approval");
 
-                if (currentApproval.stage == "OWNER")
+                // STRICT ROLE & BRANCH CHECKING
+                if (currentApproval.stage == "REQUESTING_MANAGER")
                 {
-                    if (userRole != "OWNER")
-                        return ServiceResult.Fail("Only owner can approve this stage");
-                }
-
-                else if (currentApproval.stage == "MANAGER")
-                {
-                    var isManager =
-                        userRole == "MANAGER";
-
-                    var sameBranch =
-                        userBranchId == request.to_branch_id;
-
-                    if (!isManager || !sameBranch)
-                        return ServiceResult.Fail("Only requesting branch manager can approve");
+                    bool isRequestingManager = (userRole == "MANAGER" && userBranchId == request.to_branch_id);
+                    if (!isRequestingManager && userRole != "OWNER")
+                        return ServiceResult.Fail("Only the requesting branch manager can approve this stage.");
                 }
                 else if (currentApproval.stage == "FULFILLING_MANAGER")
                 {
-                    var isManager =
-                        userRole == "MANAGER";
-
-                    var sameBranch =
-                        userBranchId == request.from_branch_id;
-
-                    if (!isManager || !sameBranch)
-                        return ServiceResult.Fail("Only fulfilling branch manager can approve");
+                    bool isFulfillingManager = (userRole == "MANAGER" && userBranchId == request.from_branch_id);
+                    if (!isFulfillingManager && userRole != "OWNER")
+                        return ServiceResult.Fail("Only the fulfilling branch manager can approve this stage.");
+                }
+                else if (currentApproval.stage == "OWNER")
+                {
+                    if (userRole != "OWNER") return ServiceResult.Fail("Only the owner can approve this stage.");
                 }
 
                 currentApproval.status = "APPROVED";
@@ -140,7 +58,19 @@ namespace InventorySystemBackend.Services.RequestServices
                 currentApproval.approved_at = DateTime.UtcNow;
                 currentApproval.remarks = remarks;
 
-                AdvanceRequestStatus(request);
+                var nextApproval = request.RequestApprovals
+                    .Where(a => a.status == "PENDING" && a.approval_order > currentApproval.approval_order)
+                    .OrderBy(a => a.approval_order)
+                    .FirstOrDefault();
+
+                if (nextApproval == null)
+                {
+                    request.request_status = "FOR DISPATCH";
+                }
+                else
+                {
+                    request.request_status = $"PENDING {nextApproval.stage}";
+                }
 
                 dbContext.AuditLogs.Add(new AuditLogs
                 {
@@ -154,11 +84,7 @@ namespace InventorySystemBackend.Services.RequestServices
                 await dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
 
-                return ServiceResult.Ok(new
-                {
-                    request.request_display_id,
-                    request.request_status
-                });
+                return ServiceResult.Ok(new { request.request_display_id, request.request_status });
             }
             catch (Exception ex)
             {
@@ -167,31 +93,45 @@ namespace InventorySystemBackend.Services.RequestServices
             }
         }
 
-        public async Task<ServiceResult> RejectRequestAsync(
-            int requestId,
-            ClaimsGetter claims,
-            string remarks)
+        public async Task<ServiceResult> RejectRequestAsync(int requestId, ClaimsGetter claims, string remarks)
         {
             using var transaction = await dbContext.Database.BeginTransactionAsync();
-
             try
             {
                 var userId = int.Parse(claims.employeeId);
+                var userRole = claims.role.ToUpper();
+                var userBranchId = int.Parse(claims.branchId);
 
                 var request = await dbContext.Requests
                     .Include(r => r.RequestApprovals)
                     .FirstOrDefaultAsync(r => r.request_id == requestId);
 
-                if (request == null)
-                    return ServiceResult.Fail("Request not found");
+                if (request == null) return ServiceResult.Fail("Request not found");
 
                 var currentApproval = request.RequestApprovals
                     .Where(a => a.status == "PENDING")
                     .OrderBy(a => a.approval_order)
                     .FirstOrDefault();
 
-                if (currentApproval == null)
-                    return ServiceResult.Fail("No pending approval");
+                if (currentApproval == null) return ServiceResult.Fail("No pending approval");
+
+                // SECURITY: Verify the user is actually allowed to reject this specific stage
+                if (currentApproval.stage == "REQUESTING_MANAGER")
+                {
+                    bool isRequestingManager = (userRole == "MANAGER" && userBranchId == request.to_branch_id);
+                    if (!isRequestingManager && userRole != "OWNER")
+                        return ServiceResult.Fail("Only the requesting branch manager can reject this stage.");
+                }
+                else if (currentApproval.stage == "FULFILLING_MANAGER")
+                {
+                    bool isFulfillingManager = (userRole == "MANAGER" && userBranchId == request.from_branch_id);
+                    if (!isFulfillingManager && userRole != "OWNER")
+                        return ServiceResult.Fail("Only the fulfilling branch manager can reject this stage.");
+                }
+                else if (currentApproval.stage == "OWNER")
+                {
+                    if (userRole != "OWNER") return ServiceResult.Fail("Only the owner can reject this stage.");
+                }
 
                 currentApproval.status = "REJECTED";
                 currentApproval.approver_id = userId;
@@ -213,11 +153,7 @@ namespace InventorySystemBackend.Services.RequestServices
                 await dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
 
-                return ServiceResult.Ok(new
-                {
-                    request.request_display_id,
-                    request.request_status
-                });
+                return ServiceResult.Ok(new { request.request_display_id, request.request_status });
             }
             catch (Exception ex)
             {

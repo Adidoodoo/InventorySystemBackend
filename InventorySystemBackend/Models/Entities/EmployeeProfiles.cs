@@ -9,12 +9,17 @@ namespace InventorySystemBackend.Models.Entities
         [Key]
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int employee_id { get; set; }
-        [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
 
+        [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
         public string? employee_display_id { get; set; }
 
         public int branch_id { get; set; }
         public string? branch_display_id { get; set; }
+
+        // 🔧 Added individual name components to fix CS0117 errors
+        public string? first_name { get; set; }
+        public string? last_name { get; set; }
+        public string? middle_name { get; set; }
 
         public required string employee_full_name { get; set; }
 
@@ -24,9 +29,9 @@ namespace InventorySystemBackend.Models.Entities
         public required string employee_shift { get; set; }
 
         public DateTime account_created { get; set; } = DateTime.UtcNow;
-        public required string employee_profile_picture {  get; set; }
+        public required string employee_profile_picture { get; set; }
+
         [ForeignKey("branch_id")]
-        public virtual Branches Branch{ get; set; }
-        //public ICollection<EmployeeAuths> AuthMethods { get; set; } = new List<EmployeeAuths>();
+        public virtual Branches Branch { get; set; }
     }
 }
