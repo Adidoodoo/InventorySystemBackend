@@ -9,11 +9,11 @@ using System.Threading.Tasks;
 
 namespace InventorySystemBackend.Services
 {
-    public class POSInventoryService
+    public class InventoryService
     {
         private readonly DatabaseContext dbContext;
 
-        public POSInventoryService(DatabaseContext dbContext)
+        public InventoryService(DatabaseContext dbContext)
         {
             this.dbContext = dbContext;
         }

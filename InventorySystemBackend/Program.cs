@@ -128,7 +128,7 @@ builder.Services.AddScoped<EmployeeCreationService>();
 builder.Services.AddScoped<EmployeeUpdateAuthService>();
 builder.Services.AddScoped<EmployeeUpdateProfileService>();
 builder.Services.AddScoped<DiscountApplyingService>();
-builder.Services.AddScoped<POSInventoryService>();
+builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<POSService>();
 builder.Services.AddScoped<ProductAddingService>();
