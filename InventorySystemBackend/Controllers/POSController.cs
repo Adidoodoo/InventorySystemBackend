@@ -2,6 +2,7 @@
 using InventorySystemBackend.DTOs.POSDTOs;
 using InventorySystemBackend.Models.Entities;
 using InventorySystemBackend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

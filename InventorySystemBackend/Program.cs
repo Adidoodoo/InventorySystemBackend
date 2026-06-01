@@ -35,27 +35,28 @@ builder.Services.AddCors(options =>
  *  This section is for the backend-based authorization
  */
 
+/*
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("OwnerOnly", policy =>
         policy.RequireRole("owner"));
 
     options.AddPolicy("AdminOrAbove", policy =>
-        policy.RequireRole("admin", "owner"));
+        policy.RequireRole("owner", "admin"));
 
     options.AddPolicy("ManagerOrAbove", policy =>
-        policy.RequireRole("manager", "owner"));
+        policy.RequireRole("owner", "manager"));
 
     options.AddPolicy("InventoryStaffOrAbove", policy =>
-        policy.RequireRole("staff", "manager", "owner"));
+        policy.RequireRole("owner", "manager", "staff"));
 
-    options.AddPolicy("CashierOrAbove", policy =>
-        policy.RequireRole("owner", "manager", "cashier"));
+    options.AddPolicy("CashierAndManagerOnly", policy =>
+        policy.RequireRole("manager", "cashier"));
 
-    // just in case we need a policy that allows all roles
     options.AddPolicy("AnyRole", policy =>
         policy.RequireRole("owner", "admin", "manager", "staff", "cashier"));
 });
+*/
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
