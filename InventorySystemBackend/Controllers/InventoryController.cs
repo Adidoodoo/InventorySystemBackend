@@ -1,15 +1,22 @@
 ﻿using InventorySystemBackend.Data;
 using InventorySystemBackend.DTOs;
 using InventorySystemBackend.DTOs.DeliveryDTOs;
+using InventorySystemBackend.DTOs.FilterDTOs;
 using InventorySystemBackend.DTOs.InventoryDTOs;
 using InventorySystemBackend.Models.Entities;
 using InventorySystemBackend.Services;
+<<<<<<< HEAD
 using InventorySystemBackend.Services.EmployeeServices;
+=======
+using InventorySystemBackend.Services.DisplayAndFilteringServices;
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
 using InventorySystemBackend.Services.ProductServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Collections;
 using System.Data;
+using System.Text.RegularExpressions;
 
 namespace InventorySystemBackend.Controllers
 {
@@ -21,14 +28,17 @@ namespace InventorySystemBackend.Controllers
     {
         private readonly DatabaseContext dbContext;
         private readonly ProductAddingService productAddingService;
+        private readonly InventoryListDisplayService productListDisplayService;
 
-        public InventoryController(DatabaseContext dbContext, ProductAddingService productAddingService)
+        public InventoryController(DatabaseContext dbContext, ProductAddingService productAddingService, InventoryListDisplayService productListDisplayService)
         {
             this.dbContext = dbContext;
             this.productAddingService = productAddingService;
+            this.productListDisplayService = productListDisplayService;
         }
 
         [HttpGet("displayAll")]
+<<<<<<< HEAD
         // 🔧 FIXED: Added the forTransfer boolean parameter
         public async Task<IActionResult> DisplayInventory([FromQuery] InventoryFilterDTO filter, bool forTransfer = false)
         {
@@ -157,6 +167,13 @@ namespace InventorySystemBackend.Controllers
                 pageCount = filter.PageCount,
                 data = displayList
             });
+=======
+        public async Task<IActionResult> DisplayInventory([FromQuery] ProductFilterDTO filter)
+        {
+            var claims = new ClaimsGetter(User);
+            var result = await productListDisplayService.DisplayInventory(filter, claims);
+            return Ok(result.Data);
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         }
 
         [HttpPost("add")]
@@ -166,12 +183,23 @@ namespace InventorySystemBackend.Controllers
             try
             {
                 var claims = new ClaimsGetter(User);
+<<<<<<< HEAD
                 var user = claims.employeeDisplayId;
                 var userBranch = claims.branchDisplayId;
                 var branch_id = int.Parse(claims.branchId);
 
                 var existingInventory = await dbContext.Inventories
                     .FirstOrDefaultAsync(i => i.product_id == dto.product_id && i.branch_id == branch_id);
+=======
+                var branch_id = int.Parse(claims.branchId);
+                var user = claims.employeeDisplayId;
+                var userBranch = claims.branchDisplayId;
+
+                var existingInventory = await dbContext.Inventories
+                    .FirstOrDefaultAsync(i =>
+                        i.product_id == dto.product_id &&
+                        i.branch_id == branch_id);
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
 
                 var product = await dbContext.Products
                     .FirstOrDefaultAsync(p => p.product_id == dto.product_id);
@@ -180,23 +208,43 @@ namespace InventorySystemBackend.Controllers
                 if (product.product_status == "ARCHIVED") return BadRequest("Product is archived.");
                 if (existingInventory != null) return BadRequest("Product already exists in branch inventory.");
 
+<<<<<<< HEAD
+=======
+                if (product.product_status != "active")
+                    return BadRequest("Product is arhived.");
+
+                if (existingInventory != null)
+                    return BadRequest("Product already exists in branch inventory.");
+
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
                 dbContext.Inventories.Add(new Inventory
                 {
                     product_id = dto.product_id,
                     branch_id = branch_id,
+<<<<<<< HEAD
                     product_qty = 0
                 });
+=======
+                });
 
-                var audit = new AuditLogs
+                await dbContext.SaveChangesAsync();
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
+
+                dbContext.AuditLogs.Add(new AuditLogs
                 {
                     employee_display_id = user,
                     branch_display_id = userBranch,
                     log_action = $"Added to inventory ({product.product_display_id})",
                     log_module = "Inventory Management",
                     log_timestamp = DateTime.UtcNow
+<<<<<<< HEAD
                 };
 
                 dbContext.AuditLogs.Add(audit);
+=======
+                });
+
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
                 await dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
 
@@ -209,12 +257,13 @@ namespace InventorySystemBackend.Controllers
             }
         }
 
-        [HttpPatch("updateQuantity/{id:int}")]
-        public async Task<IActionResult> UpdateQuantity(int id, int qty)
+        [HttpPatch("updateQuantity/{productId:int}")]
+        public async Task<IActionResult> UpdateQuantity(int productId, int inserted_qty)
         {
-            var claims = new ClaimsGetter(User);
-            var branch_id = int.Parse(claims.branchId);
+            if (inserted_qty >= 0)
+                return BadRequest("This is for deduction of stock only");
 
+<<<<<<< HEAD
             var existingInventory = await dbContext.Inventories
                 .FirstOrDefaultAsync(i => i.product_id == id && i.branch_id == branch_id);
 
@@ -227,6 +276,45 @@ namespace InventorySystemBackend.Controllers
             await dbContext.SaveChangesAsync();
 
             return Ok(new { existingInventory.product_id, existingInventory.product_qty });
+=======
+            var deduct = Math.Abs(inserted_qty);
+
+            var batches = await dbContext.InventoryBatchItems
+                .Include(b => b.InventoryBatch)
+                .Where(b => b.product_id == productId)
+                .OrderBy(b => b.created_at)
+                .ToListAsync();
+
+            foreach (var batch in batches)
+            {
+                if (deduct <= 0)
+                    break;
+
+                if (batch.quantity <= 0)
+                    continue;
+
+                if (batch.quantity >= deduct)
+                {
+                    batch.quantity -= deduct;
+                    deduct = 0;
+                }
+                else
+                {
+                    deduct -= batch.quantity;
+                    batch.quantity = 0;
+                }
+            }
+
+            if (deduct > 0)
+                return BadRequest("Insufficient batch stock");
+
+            await dbContext.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = $"Deducted {Math.Abs(inserted_qty)} from {productId}"
+            });
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         }
 
         [HttpGet("displayOneInventory/{id:int}")]
@@ -234,6 +322,7 @@ namespace InventorySystemBackend.Controllers
         {
             var claims = new ClaimsGetter(User);
             var branchId = int.Parse(claims.branchId);
+<<<<<<< HEAD
             var role = claims.role.ToUpper();
 
             var query = dbContext.Inventories
@@ -245,6 +334,41 @@ namespace InventorySystemBackend.Controllers
             {
                 query = query.Where(i => i.branch_id == branchId);
             }
+=======
+            var role = claims.role;
+
+            var query = dbContext.Inventories
+                .Include(i => i.Branch)
+                .Include(i => i.Products)
+                .Where(i => i.product_id == id);
+
+            if (role != "OWNER")
+            {
+                query = query.Where(i => i.branch_id == branchId);
+            }
+
+            var displayInventory = await query.Select(i => new DisplayInventoryDTO
+            {
+                product_id = i.product_id,
+                branch_display_id = i.Branch.branch_display_id,
+                branch_name = i.Branch.branch_location,
+                product_qty = dbContext.InventoryBatchItems
+                    .Where(b => b.product_id == i.product_id && b.InventoryBatch.branch_id == i.branch_id)
+                    .Sum(b => (int?)b.quantity) ?? 0,
+                product_display_id = i.Products.product_display_id,
+                product_name = i.Products.product_name,
+                product_type = i.Products.product_type,
+                product_gender = i.Products.product_gender,
+                product_barcode = i.Products.product_barcode,
+                product_status = i.Products.product_status,
+                product_price = i.Products.product_price,
+                product_image_url = i.Products.product_image_url,
+                product_date_created = i.Products.product_date_created
+            }).FirstOrDefaultAsync();
+
+            if (displayInventory == null)
+                return NotFound(new { message = "Inventory not found" });
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
 
             var inventoryRecord = await query.FirstOrDefaultAsync();
 
@@ -320,17 +444,29 @@ namespace InventorySystemBackend.Controllers
                     b.InventoryBatch.branch_id,
                     branch_location = b.InventoryBatch.Branch.branch_location,
                     b.quantity,
-                    b.expiry_date,
                     b.created_at
                 })
                 .ToListAsync();
 
-            var totalFromBatches = batches.Sum(b => b.quantity);
+            var batch_total = batches.Sum(b => b.quantity);
 
+<<<<<<< HEAD
             return Ok(new
             {
                 product_id = productId,
                 batch_total = totalFromBatches,
+=======
+            var inventory_total = await dbContext.InventoryBatchItems
+                .Where(b => b.product_id == productId &&
+                            (role == "OWNER" || b.InventoryBatch.branch_id == branchId))
+                .SumAsync(b => (int?)b.quantity) ?? 0;
+
+            return Ok(new
+            {
+                product_id = productId,
+                inventory_total,
+                batch_total,
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
                 batches
             });
         }

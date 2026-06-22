@@ -14,6 +14,7 @@ namespace InventorySystemBackend.Models.Entities
         public string? employee_display_id { get; set; }
 
         public int branch_id { get; set; }
+<<<<<<< HEAD
         public string? branch_display_id { get; set; }
 
         // 🔧 Added individual name components to fix CS0117 errors
@@ -21,6 +22,8 @@ namespace InventorySystemBackend.Models.Entities
         public string? last_name { get; set; }
         public string? middle_name { get; set; }
 
+=======
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         public required string employee_full_name { get; set; }
 
         public required string contact_number { get; set; }
@@ -29,9 +32,16 @@ namespace InventorySystemBackend.Models.Entities
         public required string employee_shift { get; set; }
 
         public DateTime account_created { get; set; } = DateTime.UtcNow;
+<<<<<<< HEAD
         public required string employee_profile_picture { get; set; }
 
         [ForeignKey("branch_id")]
         public virtual Branches Branch { get; set; }
+=======
+        public string? employee_image_url {  get; set; }
+        [ForeignKey("branch_id")]
+        public virtual Branches Branch{ get; set; }
+        public EmployeeAuths EmployeeAuths { get; set; }
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
     }
 }

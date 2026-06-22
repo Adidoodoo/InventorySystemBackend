@@ -43,11 +43,15 @@ namespace InventorySystemBackend.Services
 
                 var product = products[item.product_id];
 
+<<<<<<< HEAD:InventorySystemBackend/Services/POSServices/InventoryService.cs
                 if (inventories[item.product_id].product_qty < item.quantity)
                     return (0, null, $"Insufficient stock for {product.product_name}");
 
                 // Subtract without explicitly commanding .Update()
                 inventories[item.product_id].product_qty -= item.quantity;
+=======
+                var remainingQty = item.quantity;
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54:InventorySystemBackend/Services/POSServices/POSInventoryService.cs
 
                 var batchItems = await dbContext.InventoryBatchItems
                     .Include(b => b.InventoryBatch)
@@ -55,8 +59,7 @@ namespace InventorySystemBackend.Services
                         b.product_id == item.product_id &&
                         b.InventoryBatch.branch_id == branchId &&
                         b.quantity > 0)
-                    .OrderBy(b => b.expiry_date)
-                    .ThenBy(b => b.created_at)
+                    .OrderBy(b => b.created_at)
                     .ToListAsync();
 
                 var totalBatchQty = batchItems.Sum(b => b.quantity);

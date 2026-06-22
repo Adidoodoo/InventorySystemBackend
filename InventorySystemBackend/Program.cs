@@ -2,11 +2,13 @@ using InventorySystemBackend.Data;
 using InventorySystemBackend.Models.Entities;
 using InventorySystemBackend.Services;
 using InventorySystemBackend.Services.ArchivingServices;
+using InventorySystemBackend.Services.DeliveryServices;
 using InventorySystemBackend.Services.EmployeeServices;
 using InventorySystemBackend.Services.ProductServices;
 using InventorySystemBackend.Services.RequestServices;
-using InventorySystemBackend.Services.DeliveryServices;
+using InventorySystemBackend.Services.DisplayAndFilteringServices;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -31,6 +33,7 @@ builder.Services.AddCors(options =>
     });
 });
 
+<<<<<<< HEAD
 /*
  *  This section is for the backend-based authorization
  */
@@ -58,6 +61,10 @@ builder.Services.AddAuthorization(options =>
 });
 */
 
+=======
+
+// Add services
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
@@ -122,7 +129,17 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
+<<<<<<< HEAD
 // --- DEPENDENCY INJECTION SERVICES ---
+=======
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
 builder.Services.AddScoped<AccountArchivingService>();
 builder.Services.AddScoped<ProductArchivingService>();
 builder.Services.AddScoped<EmployeeCreationService>();
@@ -143,6 +160,7 @@ builder.Services.AddScoped<ReceiveDeliveryService>();
 builder.Services.AddScoped<DeliveryDispatchService>();
 builder.Services.AddScoped<DeliveryInventoryService>();
 builder.Services.AddScoped<CloseRequestService>();
+<<<<<<< HEAD
 
 // 🚀 FIXED: Registered the DeliveryService here!
 builder.Services.AddScoped<DeliveryService>();
@@ -151,6 +169,24 @@ builder.Services.AddScoped<JwtService>();
 
 var app = builder.Build();
 
+=======
+builder.Services.AddScoped<ArchiveListDisplayService>();
+builder.Services.AddScoped<AuditLogListDisplayService>();
+builder.Services.AddScoped<DeliveryListDisplayService>();
+builder.Services.AddScoped<DiscountListDisplayService>();
+builder.Services.AddScoped<EmployeeListDisplayService>();
+builder.Services.AddScoped<InventoryListDisplayService>();
+builder.Services.AddScoped<POSProductListDisplayService>();
+builder.Services.AddScoped<ProductListDisplayService>();
+builder.Services.AddScoped<RequestListDisplayService>();
+builder.Services.AddScoped<TransactionListDisplayService>();
+builder.Services.AddScoped<JwtService>();
+builder.Services.AddAuthentication();
+builder.Services.AddAuthorization();
+var app = builder.Build();
+
+
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
 // Configure pipeline
 if (app.Environment.IsDevelopment())
 {

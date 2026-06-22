@@ -21,7 +21,11 @@ namespace InventorySystemBackend.Models.Entities
         public decimal amount_paid { get; set; }
 
         public decimal change_amount { get; set; }
+<<<<<<< HEAD
 
+=======
+        public string? discount_name { get; set; }
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         public required string payment_method { get; set; }
 
         // 🔧 FIXED: Added the reference_id to store GCash transaction numbers

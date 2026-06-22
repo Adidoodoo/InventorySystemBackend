@@ -29,13 +29,17 @@ namespace InventorySystemBackend.Models.Entities
         public DateTime created_at { get; set; } = DateTime.UtcNow;
 
         public int? delivery_id { get; set; }
+        public DateTime? expiry_date { get; set; }
 
         [ForeignKey("delivery_id")]
         public virtual Delivery Delivery { get; set; }
 
         [ForeignKey("branch_id")]
         public virtual Branches Branch { get; set; }
+<<<<<<< HEAD
 
         public virtual ICollection<InventoryBatchItems> InventoryBatchItems { get; set; }
+=======
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
     }
 }

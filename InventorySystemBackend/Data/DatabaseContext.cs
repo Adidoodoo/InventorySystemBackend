@@ -34,10 +34,26 @@ namespace InventorySystemBackend.Data
             modelBuilder.Entity<InventoryBatch>().ToTable("inventory_batch");
             modelBuilder.Entity<InventoryBatchItems>().ToTable("inventory_batch_items");
 
+<<<<<<< HEAD
             // Your existing mappings
             modelBuilder.Entity<Requests>().ToTable("request");
             modelBuilder.Entity<RequestItems>().ToTable("request_items");
             modelBuilder.Entity<RequestApprovals>().ToTable("request_approval");
+=======
+            modelBuilder.Entity<RequestItems>(entity =>
+            {
+                entity.ToTable("request_items");
+            });
+
+            modelBuilder.Entity<InventoryBatch>().ToTable("inventory_batch");
+
+            modelBuilder.Entity<InventoryBatchItems>().ToTable("inventory_batch_items");
+
+            modelBuilder.Entity<EmployeeProfiles>()
+                .HasOne(e => e.EmployeeAuths)
+                .WithOne(ea => ea.Employee)
+                .HasForeignKey<EmployeeAuths>(ea => ea.employee_id);
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         }
 
         public DbSet<EmployeeProfiles> EmployeeProfiles { get; set; }

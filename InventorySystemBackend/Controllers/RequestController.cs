@@ -1,6 +1,8 @@
 ﻿using InventorySystemBackend.Data;
 using InventorySystemBackend.DTOs.RequestDTOs;
+using InventorySystemBackend.DTOs.FilterDTOs;
 using InventorySystemBackend.Services;
+using InventorySystemBackend.Services.DisplayAndFilteringServices;
 using InventorySystemBackend.Services.RequestServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,19 +18,27 @@ namespace InventorySystemBackend.Controllers
         private readonly DatabaseContext dbContext;
         private readonly CreateRequestService createRequestService;
         private readonly RequestApprovalService requestApprovalService;
+        private readonly RequestListDisplayService requestListDisplayService;
 
         public RequestController(
             DatabaseContext dbContext,
             CreateRequestService createRequestService,
+<<<<<<< HEAD
             RequestApprovalService requestApprovalService)
+=======
+            RequestApprovalService requestApprovalService,
+            RequestListDisplayService requestListDisplayService)
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         {
             this.dbContext = dbContext;
             this.createRequestService = createRequestService;
             this.requestApprovalService = requestApprovalService;
+            this.requestListDisplayService = requestListDisplayService;
         }
 
         [Authorize]
         [HttpGet("displayAll")]
+<<<<<<< HEAD
         public async Task<IActionResult> DisplayRequests(int page = 1, int pageSize = 20)
         {
             // 🛡️ SECURITY PATCH: Block empty ghost requests immediately!
@@ -101,7 +111,15 @@ namespace InventorySystemBackend.Controllers
             {
                 return BadRequest(new { message = $"Error loading requests: {ex.Message}" });
             }
+=======
+        public async Task<IActionResult> DisplayRequests([FromQuery] RequestFilterDTO filter)
+        {
+            var claims = new ClaimsGetter(User);
+            var result = await requestListDisplayService.DisplayRequests(filter, claims);
+            return Ok(result.Data);
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         }
+        
 
         [Authorize]
         [HttpGet("displayOne/{id:int}")]

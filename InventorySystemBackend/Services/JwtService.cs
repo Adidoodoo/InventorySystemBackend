@@ -41,6 +41,7 @@ namespace InventorySystemBackend.Services
                 return null;
 
             var employee = await dbContext.EmployeeProfiles
+                .Include(e => e.Branch)
                 .FirstOrDefaultAsync(e => e.employee_id == account.employee_id);
 
             if (employee == null)
@@ -68,7 +69,7 @@ namespace InventorySystemBackend.Services
                 new Claim("employee_email", account.email),
                 new Claim(ClaimTypes.Role, account.employee_role),
                 new Claim("branch_id", employee.branch_id.ToString()),
-                new Claim("branch_display_id", employee.branch_display_id),
+                new Claim("branch_display_id", employee.Branch.branch_display_id),
                 new Claim("employee_id", employee.employee_id.ToString()),
                 new Claim("employee_display_id", employee.employee_display_id),
                 new Claim("employee_name", employee.employee_full_name)

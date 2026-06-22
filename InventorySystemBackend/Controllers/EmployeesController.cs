@@ -1,11 +1,17 @@
 ﻿using InventorySystemBackend.Data;
 using InventorySystemBackend.DTOs;
 using InventorySystemBackend.DTOs.EmployeeDTOs;
+using InventorySystemBackend.DTOs.FilterDTOs;
+using InventorySystemBackend.Models.Entities;
 using InventorySystemBackend.Services;
+using InventorySystemBackend.Services.DisplayAndFilteringServices;
 using InventorySystemBackend.Services.EmployeeServices;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace InventorySystemBackend.Controllers
 {
@@ -17,60 +23,28 @@ namespace InventorySystemBackend.Controllers
         private readonly EmployeeCreationService employeeCreationService;
         private readonly EmployeeUpdateProfileService employeeUpdateProfileService;
         private readonly EmployeeUpdateAuthService employeeUpdateAuthService;
+        private readonly EmployeeListDisplayService employeeListDisplayService;
+        private readonly IConfiguration configuration;
         public EmployeesController(DatabaseContext dbContext, IConfiguration configuration, 
             EmployeeCreationService employeeCreationService, 
             EmployeeUpdateProfileService employeeUpdateProfileService,
-            EmployeeUpdateAuthService employeeUpdateAuthService)
+            EmployeeUpdateAuthService employeeUpdateAuthService,
+            EmployeeListDisplayService employeeListDisplayService
+            )
         {
             this.dbContext = dbContext;
             this.employeeCreationService = employeeCreationService;
             this.employeeUpdateProfileService = employeeUpdateProfileService;
             this.employeeUpdateAuthService = employeeUpdateAuthService;
+            this.employeeListDisplayService = employeeListDisplayService;
+            this.configuration = configuration;
         }
         [HttpGet("displayAll")]
-        public async Task<IActionResult> DisplayEmployees(int page = 1, int pageSize = 20)
+        public async Task<IActionResult> DisplayEmployees([FromQuery] EmployeeFilterDTO filter)
         {
             var claims = new ClaimsGetter(User);
-            var role = claims.role;
-            var branchId = int.Parse(claims.branchId);
-
-            var query = dbContext.EmployeeProfiles.AsQueryable();
-
-            if (role != "admin" && role != "owner")
-            {
-                query = query.Where(i => i.branch_id == branchId);
-            }
-
-            var totalEmployees = await query.CountAsync();
-            var totalEmployeesList = (int)Math.Ceiling(totalEmployees / (double)pageSize);
-            var allEmployees = await query
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
-
-
-            var displayList = allEmployees.Select(allEmployees => new DisplayEmployeeProfileDTO
-            {
-                employee_id = allEmployees.employee_id,
-                employee_display_id = allEmployees.employee_display_id,
-                branch_id = allEmployees.branch_id,
-                branch_display_id = allEmployees.branch_display_id,
-                employee_full_name = allEmployees.employee_full_name,
-                contact_number = allEmployees.contact_number,
-                address = allEmployees.address,
-                employee_shift = allEmployees.employee_shift,
-                account_created = allEmployees.account_created,
-                employee_profile_picture = allEmployees.employee_profile_picture
-            }).ToList();
-
-            return Ok(new
-            {
-                totalEmployees,
-                totalEmployeesList,
-                page,
-                pageSize,
-                data = displayList
-            });
+            var result = await employeeListDisplayService.DisplayEmployees(filter, claims);
+            return Ok(result.Data);
         }
 
         [HttpGet("displayOne/{id}")]
@@ -83,13 +57,13 @@ namespace InventorySystemBackend.Controllers
                     employee_id = i.employee_id,
                     employee_display_id = i.employee_display_id,
                     branch_id = i.branch_id,
-                    branch_display_id = i.branch_display_id,
+                    branch_display_id = i.Branch.branch_display_id,
                     employee_full_name = i.employee_full_name,
                     contact_number = i.contact_number,
                     address = i.address,
                     employee_shift = i.employee_shift,
                     account_created = i.account_created,
-                    employee_profile_picture = i.employee_profile_picture
+                    employee_image_url = i.employee_image_url
                 })
                 .FirstOrDefault();
 
@@ -113,13 +87,13 @@ namespace InventorySystemBackend.Controllers
                     employee_id = i.employee_id,
                     employee_display_id = i.employee_display_id,
                     branch_id = i.branch_id,
-                    branch_display_id = i.branch_display_id,
+                    branch_display_id = i.Branch.branch_display_id,
                     employee_full_name = i.employee_full_name,
                     contact_number = i.contact_number,
                     address = i.address,
                     employee_shift = i.employee_shift,
                     account_created = i.account_created,
-                    employee_profile_picture = i.employee_profile_picture
+                    employee_image_url = i.employee_image_url
                 })
                 .FirstOrDefault();
 
@@ -131,7 +105,7 @@ namespace InventorySystemBackend.Controllers
             return Ok(displayProfile);
         }
 
-
+        [AllowAnonymous] //remove this tag when deployed
         [HttpPost("add")]
         public async Task<IActionResult> AddEmployee(AddEmployeeDTO dto)
         {
@@ -165,6 +139,32 @@ namespace InventorySystemBackend.Controllers
             var claims = new ClaimsGetter(User);
 
             var result = await employeeUpdateAuthService.UpdateEmployeeAuthAsync(id, update, claims);
+
+            if (!result.Success)
+                return BadRequest(result.Message);
+
+            return Ok(result.Data);
+        }
+
+        [HttpPatch("resetPassword/{id:int}")]
+        public async Task<IActionResult> ResetPassword(int id)
+        {
+            var claims = new ClaimsGetter(User);
+
+            var result = await employeeUpdateAuthService.ResetPasswordAsync(id, claims);
+
+            if (!result.Success)
+                return BadRequest(result.Message);
+
+            return Ok(result.Data);
+        }
+
+        [HttpPatch("deactivateAccount/{id:int}")]
+        public async Task<IActionResult> DeactivateEmployee(int id)
+        {
+            var claims = new ClaimsGetter(User);
+
+            var result = await employeeUpdateAuthService.DeactivateAccount(id, claims);
 
             if (!result.Success)
                 return BadRequest(result.Message);

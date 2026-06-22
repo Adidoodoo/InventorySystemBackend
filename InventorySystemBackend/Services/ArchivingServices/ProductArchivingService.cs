@@ -28,16 +28,24 @@ namespace InventorySystemBackend.Services.ArchivingServices
                 var product = await dbContext.Products
                     .FirstOrDefaultAsync(x => x.product_id == id);
 
+                var productQty = await dbContext.InventoryBatchItems
+                    .Where(x => x.product_id == id)
+                    .SumAsync(x => (int?)x.quantity) ?? 0;
+
                 if (product == null)
                     return ServiceResult.Fail("Product not found");
 
                 if (product.product_status == "archived")
                     return ServiceResult.Fail("Product is already archived");
 
+                if(productQty > 0)
+                    return ServiceResult.Fail("Product cannot be archived because it has remaining stock");
+
                 var archivedBy = profile.employee_display_id ?? "Jeffrey Epstein";
 
                 var archive = new ArchivedProducts
                 {
+                    product_id = product.product_id,
                     product_display_id = product.product_display_id,
                     product_name = product.product_name,
                     product_type = product.product_type,
@@ -53,7 +61,7 @@ namespace InventorySystemBackend.Services.ArchivingServices
                 var audit = new AuditLogs
                 {
                     employee_display_id = profile.employee_display_id,
-                    branch_display_id = profile.branch_display_id,
+                    branch_display_id = profile.Branch.branch_display_id,
                     log_action = $"Archived product ({product.product_display_id})",
                     log_module = "Product Management",
                     log_timestamp = DateTime.UtcNow

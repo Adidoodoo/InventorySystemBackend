@@ -6,7 +6,10 @@
         public string request_display_id { get; set; }
         public int from_branch_id { get; set; }
         public int to_branch_id { get; set; }
+<<<<<<< HEAD
 
+=======
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         public string requested_from { get; set; }
         public string delivered_to { get; set; }
 

@@ -18,10 +18,14 @@
 
         // Dynamic UI Counters
         public int product_qty { get; set; }
+<<<<<<< HEAD
         public int total_units { get; set; }
         public int total_batches { get; set; }
 
         // 🔧 NEW: Nested list for the accordion dropdown
+=======
+
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         public List<BatchItemDTO> Batches { get; set; } = new List<BatchItemDTO>();
     }
 

@@ -1,18 +1,23 @@
 ﻿using InventorySystemBackend.Data;
 using InventorySystemBackend.DTOs;
-using InventorySystemBackend.DTOs.InventoryDTOs;
+using InventorySystemBackend.DTOs.FilterDTOs;
 using InventorySystemBackend.DTOs.ProductDTOs;
 using InventorySystemBackend.Models.Entities;
 using InventorySystemBackend.Services;
+using InventorySystemBackend.Services.DisplayAndFilteringServices;
 using InventorySystemBackend.Services.EmployeeServices;
 using InventorySystemBackend.Services.ProductServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+<<<<<<< HEAD
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+=======
+using static System.Net.WebRequestMethods;
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
 
 namespace InventorySystemBackend.Controllers
 {
@@ -24,17 +29,23 @@ namespace InventorySystemBackend.Controllers
         private readonly DatabaseContext dbContext;
         private readonly ProductAddingService productAddingService;
         private readonly ProductUpdatingService productUpdatingService;
+        private readonly ProductListDisplayService productListDisplayService;
 
-        public ProductsController(DatabaseContext dbContext, ProductAddingService productAddingService, ProductUpdatingService productUpdatingService)
+        public ProductsController(DatabaseContext dbContext, 
+            ProductAddingService productAddingService, 
+            ProductUpdatingService productUpdatingService,
+            ProductListDisplayService productListDisplayService)
         {
             this.dbContext = dbContext;
             this.productAddingService = productAddingService;
             this.productUpdatingService = productUpdatingService;
+            this.productListDisplayService = productListDisplayService;
         }
 
         [HttpGet("displayAll")]
-        public async Task<IActionResult> DisplayProducts(int page = 1, int pageSize = 20)
+        public async Task<IActionResult> DisplayProducts([FromQuery] ProductFilterDTO filter)
         {
+<<<<<<< HEAD
             // 🔧 FIXED: Handle NULL statuses in the count
             var totalProducts = await dbContext.Products
                 .Where(p => p.product_status != "ARCHIVED" || p.product_status == null)
@@ -72,6 +83,15 @@ namespace InventorySystemBackend.Controllers
                 pageSize,
                 data = displayList
             });
+=======
+            var claims = new ClaimsGetter(User);
+            var branchId = int.Parse(claims.branchId);
+            var role = claims.role;
+
+            var result = await productListDisplayService.DisplayProducts(filter);
+
+            return Ok(result.Data);
+>>>>>>> 270b77617a1134fc06011c5a2339eb2feece5b54
         }
 
         [HttpGet("displayOne/{id:int}")]
