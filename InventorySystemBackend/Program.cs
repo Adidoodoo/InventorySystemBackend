@@ -26,23 +26,38 @@ using QuestPDF.Infrastructure;
 using System.Text;
 using System.Text.Json;
 
+
 QuestPDF.Settings.License = LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 
-string pathToFirebaseConfig = Path.Combine(builder.Environment.ContentRootPath, "onefranco-3000e-firebase-adminsdk-fbsvc-913cc9dc28.json");
-if (FirebaseApp.DefaultInstance == null)
+var firebaseConfig = new
 {
-    if (!File.Exists(pathToFirebaseConfig))
-    {
-        throw new FileNotFoundException("Firebase service account credentials were not found", pathToFirebaseConfig);
-    }
+    type = builder.Configuration["Firebase:Type"],
+    project_id = builder.Configuration["Firebase:ProjectId"],
+    private_key_id = builder.Configuration["Firebase:PrivateKeyId"],
+    private_key = builder.Configuration["Firebase:PrivateKey"]?
+        .Replace("\\n", "\n"),
+    client_email = builder.Configuration["Firebase:ClientEmail"],
+    client_id = builder.Configuration["Firebase:ClientId"],
+    token_uri = builder.Configuration["Firebase:TokenUri"]
+};
 
-    FirebaseApp.Create(new AppOptions
-    {
-        Credential = CredentialFactory.FromFile<ServiceAccountCredential>(pathToFirebaseConfig).ToGoogleCredential()
-    });
+if (string.IsNullOrWhiteSpace(firebaseConfig.private_key) ||
+    string.IsNullOrWhiteSpace(firebaseConfig.client_email) ||
+    string.IsNullOrWhiteSpace(firebaseConfig.project_id))
+{
+    throw new Exception("Firebase environment variables are missing!");
 }
+
+string firebaseJson = JsonSerializer.Serialize(firebaseConfig);
+
+FirebaseApp.Create(new AppOptions
+{
+    Credential = GoogleCredential.FromJson(firebaseJson),
+    ProjectId = firebaseConfig.project_id
+}); 
+
 
 builder.Services.AddHttpClient("Brevo", client =>
 {
